@@ -127,7 +127,7 @@ func Default() Config {
 		DownloadRoot: "/downloads",
 		Destinations: []Destination{{Ref: "default", Name: "Downloads", SubPath: "default"}},
 		Limits: Limits{
-			MaxActiveTasks:      20,
+			MaxActiveTasks:      500,
 			MaxTaskBytes:        64 << 30,
 			MinFreeBytes:        2 << 30,
 			MaxTorrentFileBytes: 4 << 20,

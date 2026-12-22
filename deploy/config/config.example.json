@@ -13,7 +13,7 @@
     {"ref": "default", "name": "Downloads", "sub_path": "default"}
   ],
   "limits": {
-    "max_active_tasks": 20,
+    "max_active_tasks": 500,
     "max_task_bytes": 68719476736,
     "min_free_bytes": 5368709120,
     "max_torrent_file_bytes": 4194304,
