@@ -351,6 +351,9 @@ func (s *Service) Remove(ctx context.Context, caller, requestID, id string, req 
 			// The engine deletes large files asynchronously; tidy up the
 			// empty directory in the background once it has finished.
 			go s.removeEmptyDirs(t.SavePath, 2*time.Minute)
+			if strings.HasPrefix(t.DownloadPath, s.cfg.DownloadingPath()+"/opx-") {
+				go s.removeEmptyDirs(t.DownloadPath, 2*time.Minute)
+			}
 		}
 	}
 	s.log.Info("torrent.remove", "request", requestID, "caller", caller, "task", id, "delete_files", p.DeleteFiles)
@@ -366,16 +369,7 @@ func (s *Service) removeEmptyDirs(dir string, within time.Duration) {
 	}
 	deadline := time.Now().Add(within)
 	for time.Now().Before(deadline) {
-		var dirs []string
-		_ = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
-			if err == nil && d.IsDir() && d.Type()&os.ModeSymlink == 0 {
-				dirs = append(dirs, p)
-			}
-			return nil
-		})
-		for j := len(dirs) - 1; j >= 0; j-- {
-			_ = os.Remove(dirs[j]) // fails on non-empty: fine
-		}
+		pruneEmpty(dir)
 		if _, err := os.Lstat(dir); os.IsNotExist(err) {
 			return
 		}
@@ -383,7 +377,42 @@ func (s *Service) removeEmptyDirs(dir string, within time.Duration) {
 	}
 }
 
+// pruneEmpty makes one bottom-up pass removing empty directories.
+func pruneEmpty(dir string) {
+	var dirs []string
+	_ = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+		if err == nil && d.IsDir() && d.Type()&os.ModeSymlink == 0 {
+			dirs = append(dirs, p)
+		}
+		return nil
+	})
+	for j := len(dirs) - 1; j >= 0; j-- {
+		_ = os.Remove(dirs[j]) // fails on non-empty: fine
+	}
+}
+
 // ---- content ----
+
+// openFile looks in the directory the data should be in first, then in the
+// other one: the engine may be moving a torrent that has just completed.
+func (s *Service) openFile(t qbittorrent.Torrent, name string) (*os.File, os.FileInfo, error) {
+	dirs := []string{t.SavePath}
+	if t.DownloadPath != "" {
+		dirs = append(dirs, t.DownloadPath)
+		if t.Progress < 1 {
+			dirs[0], dirs[1] = dirs[1], dirs[0]
+		}
+	}
+	var fh *os.File
+	var info os.FileInfo
+	var err error
+	for _, dir := range dirs {
+		if fh, info, err = files.Open(s.cfg.DownloadRoot, dir, name); !errors.Is(err, os.ErrNotExist) {
+			break
+		}
+	}
+	return fh, info, err
+}
 
 // OpenContent returns a complete file of any torrent, resolved below the
 // download root with symlink-safe checks.
@@ -413,7 +442,7 @@ func (s *Service) OpenContent(ctx context.Context, id, fid string) (*os.File, os
 		if f.Progress < 1 {
 			return nil, nil, fail(http.StatusConflict, "file_incomplete")
 		}
-		fh, info, err := files.Open(s.cfg.DownloadRoot, t.SavePath, f.Name)
+		fh, info, err := s.openFile(t, f.Name)
 		if err != nil {
 			if errors.Is(err, files.ErrOutside) || errors.Is(err, files.ErrBadInput) {
 				s.log.Warn("content path refused", "task", id, "file", fid)

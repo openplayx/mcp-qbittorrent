@@ -130,19 +130,30 @@ func waitFor(t *testing.T, what string, d time.Duration, cond func() (bool, stri
 	t.Fatalf("timeout waiting for %s; last: %s", what, last)
 }
 
-// taskDirs maps task id → its download directory (the API creates one
-// opx-* directory per added torrent; ids are engine hashes).
+// taskDirs maps task id → its final directory. Each added torrent has its
+// own opx-* name: below downloading/ until it completes, then below e2e/.
 var taskDirs = map[string]string{}
 
 func opxDirs() map[string]bool {
 	out := map[string]bool{}
-	entries, _ := os.ReadDir(filepath.Join(work, "downloads", "e2e"))
-	for _, e := range entries {
-		if e.IsDir() && strings.HasPrefix(e.Name(), "opx-") {
-			out[e.Name()] = true
+	for _, parent := range []string{"downloading", "e2e"} {
+		entries, _ := os.ReadDir(filepath.Join(work, "downloads", parent))
+		for _, e := range entries {
+			if e.IsDir() && strings.HasPrefix(e.Name(), "opx-") {
+				out[e.Name()] = true
+			}
 		}
 	}
 	return out
+}
+
+func partialDir(id string) string {
+	return filepath.Join(work, "downloads", "downloading", filepath.Base(taskDirs[id]))
+}
+
+func exists(p string) bool {
+	_, err := os.Stat(p)
+	return err == nil
 }
 
 // createFromPlan adds a planned torrent and records its directory.
@@ -460,6 +471,9 @@ func TestEndToEnd(t *testing.T) {
 			}
 		}
 		_ = r
+		if !exists(partialDir(id)) || exists(taskDirs[id]) {
+			t.Fatal("unfinished task is not (only) below downloading/")
+		}
 		rev := files.s("files_revision")
 		must(t, call(t, "PATCH", "/api/v1/torrents/"+id+"/selection", map[string]any{"expected_revision": rev, "file_ids": []string{x}}), 200)
 		must(t, call(t, "POST", "/api/v1/torrents/"+id+"/resume", nil), 200)
@@ -476,6 +490,9 @@ func TestEndToEnd(t *testing.T) {
 			}
 		}
 		verifyFiles(t, id, "selective", "x.mkv")
+		waitFor(t, "downloading directory removed", 30*time.Second, func() (bool, string) {
+			return !exists(partialDir(id)), partialDir(id)
+		})
 		if r := call(t, "GET", "/api/v1/torrents/"+id+"/files/f1/content", nil); r.status == 200 {
 			t.Fatal("unselected file served")
 		}

@@ -67,6 +67,11 @@ query strings, bodies, magnets, tokens or paths.
 - Disk watermark: when free space drops below `limits.min_free_bytes`, running
   downloads are stopped (`hold_reason: disk_low`) and resume automatically
   once space is back above the mark plus 10%.
+- Unfinished downloads live in `DOWNLOAD_ROOT/downloading/opx-*`, next to the
+  destination folders. On completion the engine moves the data to
+  `<destination>/opx-*` (a rename on the same filesystem). `downloading` is
+  reserved and cannot be a destination `sub_path`. Torrents added before this
+  layout keep downloading in place unless moved with `torrents/setDownloadPath`.
 - The service stores no state. Engine restarts or outages: reads answer
   `503 engine_unavailable` until the engine is back; nothing is lost because
   the engine is the only store. Plans issued before an API restart expire.

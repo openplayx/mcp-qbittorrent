@@ -23,8 +23,8 @@ remove tasks. Downloads run on the server and keep going when the App closes.
   inputs (no info hash, `xs`/`as` remote fetches) are rejected.
 - Callers use logical `destination_ref`s and service task IDs. Engine
   credentials, SIDs, full magnets and absolute paths are never returned.
-- Each torrent added through the API downloads into its own `opx-*`
-  directory below its destination; removal keeps files unless a separately
+- Each torrent added through the API has its own `opx-*` directory: below
+  `downloading/` until it completes, then below its destination; removal keeps files unless a separately
   previewed plan says otherwise (the engine then deletes exactly that
   torrent's files).
 - **Stateless**: the service stores nothing about tasks. Every read goes to

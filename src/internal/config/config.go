@@ -193,6 +193,9 @@ func (c *Config) Validate() error {
 			strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
 			return fmt.Errorf("config: destination %q sub_path must stay below download_root", d.Ref)
 		}
+		if clean == DownloadingDir || strings.HasPrefix(clean, DownloadingDir+string(filepath.Separator)) {
+			return fmt.Errorf("config: destination %q sub_path %q is reserved for unfinished downloads", d.Ref, DownloadingDir)
+		}
 	}
 	l := c.Limits
 	if l.MaxActiveTasks <= 0 || l.MaxTaskBytes <= 0 || l.MaxTorrentFileBytes <= 0 ||
@@ -204,6 +207,15 @@ func (c *Config) Validate() error {
 		return errors.New("config: intervals must be positive")
 	}
 	return nil
+}
+
+// DownloadingDir holds unfinished downloads, next to the destinations. The
+// engine moves a torrent to its destination once it completes. The engine's
+// default (deploy/engine/entrypoint.sh) must name the same directory.
+const DownloadingDir = "downloading"
+
+func (c *Config) DownloadingPath() string {
+	return filepath.Join(c.DownloadRoot, DownloadingDir)
 }
 
 func (c *Config) DestinationPath(d Destination) string {

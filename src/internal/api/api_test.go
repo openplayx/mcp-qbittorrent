@@ -253,6 +253,9 @@ func TestTorrentLifecycle(t *testing.T) {
 	if !strings.HasPrefix(tr.SavePath, filepath.Join(h.cfg.DownloadRoot, "test", "opx-")) {
 		t.Fatalf("save path %s not isolated", tr.SavePath)
 	}
+	if want := filepath.Join(h.cfg.DownloadRoot, "downloading", filepath.Base(tr.SavePath)); tr.DownloadPath != want {
+		t.Fatalf("download path %s, want %s", tr.DownloadPath, want)
+	}
 	if v := h.task(id); v.str("added_via") != "app" || v.str("destination_ref") != "default" {
 		t.Fatal(string(v.raw))
 	}

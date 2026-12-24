@@ -42,6 +42,8 @@ services:
       QBT_DHT: ${QBT_DHT:-true}
       QBT_PEX: ${QBT_PEX:-true}
       QBT_LSD: ${QBT_LSD:-false}
+      QBT_MAX_ACTIVE_DOWNLOADS: ${QBT_MAX_ACTIVE_DOWNLOADS:-500}
+      QBT_MAX_ACTIVE_TORRENTS: ${QBT_MAX_ACTIVE_TORRENTS:-500}
     volumes:
       - ./state/qbittorrent:/config
       - ${DOWNLOAD_ROOT}:/downloads

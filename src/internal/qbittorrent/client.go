@@ -229,6 +229,7 @@ type AddRequest struct {
 	Magnet        string
 	Torrent       []byte
 	SavePath      string
+	DownloadPath  string // where data lives until the torrent completes
 	Tag           string
 	Stopped       bool
 	StopCondition string // "", "MetadataReceived", "FilesChecked"
@@ -255,6 +256,10 @@ func (c *Client) Add(ctx context.Context, r AddRequest) error {
 		_, _ = fw.Write(r.Torrent)
 	}
 	field("savepath", r.SavePath)
+	if r.DownloadPath != "" {
+		field("useDownloadPath", "true")
+		field("downloadPath", r.DownloadPath)
+	}
 	field("autoTMM", "false")
 	field("tags", r.Tag)
 	field("stopped", strconv.FormatBool(r.Stopped))
@@ -306,6 +311,7 @@ type Torrent struct {
 	Ratio        float64 `json:"ratio"`
 	ETA          int64   `json:"eta"`
 	SavePath     string  `json:"save_path"`
+	DownloadPath string  `json:"download_path"` // empty when unused
 	Tags         string  `json:"tags"`
 	HasMetadata  bool    `json:"has_metadata"`
 	CompletionOn int64   `json:"completion_on"`

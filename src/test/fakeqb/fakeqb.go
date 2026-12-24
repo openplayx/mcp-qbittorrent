@@ -34,6 +34,7 @@ type Torrent struct {
 	Hash, V1, V2   string
 	Name           string
 	SavePath       string
+	DownloadPath   string
 	Tags           []string
 	Stopped        bool
 	StopOnMetadata bool
@@ -299,7 +300,7 @@ func (f *Fake) add(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	t := &Torrent{
-		SavePath: r.FormValue("savepath"), Tags: strings.Split(r.FormValue("tags"), ","),
+		SavePath: r.FormValue("savepath"), DownloadPath: r.FormValue("downloadPath"), Tags: strings.Split(r.FormValue("tags"), ","),
 		Stopped: r.FormValue("stopped") == "true", StopOnMetadata: r.FormValue("stopCondition") == "MetadataReceived",
 	}
 	t.DlLimit, _ = strconv.ParseInt(r.FormValue("dlLimit"), 10, 64)
@@ -434,7 +435,7 @@ func (f *Fake) info(w http.ResponseWriter, r *http.Request) {
 			"hash": t.Hash, "infohash_v1": t.V1, "infohash_v2": t.V2, "name": t.Name, "state": t.state(),
 			"progress": progress, "size": size, "total_size": total, "completed": completed, "amount_left": size - completed,
 			"downloaded": completed, "uploaded": 0, "dlspeed": 1000, "upspeed": 0, "dl_limit": t.DlLimit, "up_limit": t.UpLimit,
-			"num_seeds": 1, "num_leechs": 0, "ratio": 0, "eta": 10, "save_path": t.SavePath, "tags": strings.Join(t.Tags, ", "),
+			"num_seeds": 1, "num_leechs": 0, "ratio": 0, "eta": 10, "save_path": t.SavePath, "download_path": t.DownloadPath, "tags": strings.Join(t.Tags, ", "),
 			"has_metadata": t.HasMetadata, "added_on": t.AddedOn,
 		})
 	}

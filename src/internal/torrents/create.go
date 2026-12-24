@@ -279,9 +279,13 @@ func (s *Service) CreateTask(ctx context.Context, caller, requestID string, req 
 		}
 		torrent = data
 	}
-	dir := filepath.Join(p.DestPath, "opx-"+randomID(8))
-	if err := os.MkdirAll(dir, 0o775); err != nil {
-		return TaskView{}, false, fail(http.StatusServiceUnavailable, "destination_unavailable")
+	// The engine creates the final directory when it moves the finished data.
+	name := "opx-" + randomID(8)
+	dir, partial := filepath.Join(p.DestPath, name), filepath.Join(s.cfg.DownloadingPath(), name)
+	for _, d := range []string{p.DestPath, partial} {
+		if err := mkdirAll(d); err != nil {
+			return TaskView{}, false, fail(http.StatusServiceUnavailable, "destination_unavailable")
+		}
 	}
 	tags := TagService + "," + TagPending
 	if p.AutoStart {
@@ -291,7 +295,7 @@ func (s *Service) CreateTask(ctx context.Context, caller, requestID string, req 
 		tags += "," + TagPresetVideo
 	}
 	add := qbittorrent.AddRequest{
-		SavePath: dir, Tag: tags, DownloadLimit: p.DownLimit, UploadLimit: p.UpLimit,
+		SavePath: dir, DownloadPath: partial, Tag: tags, DownloadLimit: p.DownLimit, UploadLimit: p.UpLimit,
 		RatioLimit: s.cfg.Seeding.RatioLimit, SeedingTime: s.cfg.Seeding.SeedingTimeMinutes,
 	}
 	if p.Kind == "magnet" {
@@ -303,7 +307,7 @@ func (s *Service) CreateTask(ctx context.Context, caller, requestID string, req 
 	}
 	addErr := s.engine.Add(ctx, add)
 	if addErr != nil && !qbittorrent.IsCode(addErr, qbittorrent.CodeUnavailable) {
-		_ = os.Remove(dir)
+		_ = os.Remove(partial)
 		return TaskView{}, false, engineErr(addErr)
 	}
 	// A lost reply is reconciled against the engine, never blindly retried.
@@ -322,7 +326,7 @@ func (s *Service) CreateTask(ctx context.Context, caller, requestID string, req 
 			}
 		}
 		if time.Now().After(deadline) || ctx.Err() != nil {
-			_ = os.Remove(dir)
+			_ = os.Remove(partial)
 			if addErr != nil {
 				return TaskView{}, false, engineErr(addErr)
 			}

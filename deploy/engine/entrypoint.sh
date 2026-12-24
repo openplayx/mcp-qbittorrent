@@ -15,8 +15,8 @@ QBT_SERVER_DOMAINS="${QBT_SERVER_DOMAINS:-qbittorrent;localhost;127.0.0.1}"
 QBT_DHT="${QBT_DHT:-true}"
 QBT_PEX="${QBT_PEX:-true}"
 QBT_LSD="${QBT_LSD:-false}"
-QBT_MAX_ACTIVE_DOWNLOADS="${QBT_MAX_ACTIVE_DOWNLOADS:-5}"
-QBT_MAX_ACTIVE_TORRENTS="${QBT_MAX_ACTIVE_TORRENTS:-20}"
+QBT_MAX_ACTIVE_DOWNLOADS="${QBT_MAX_ACTIVE_DOWNLOADS:-500}"
+QBT_MAX_ACTIVE_TORRENTS="${QBT_MAX_ACTIVE_TORRENTS:-500}"
 dir=/config/qBittorrent/config
 mkdir -p "$dir" /config/qBittorrent/data
 cat > "$dir/qBittorrent.conf" <<CONF
@@ -29,7 +29,8 @@ OnTorrentAdded\\Enabled=false
 
 [BitTorrent]
 Session\\DefaultSavePath=/downloads/.unassigned
-Session\\TempPathEnabled=false
+Session\\TempPath=/downloads/downloading
+Session\\TempPathEnabled=true
 Session\\Port=${QBT_PEER_PORT}
 Session\\DHTEnabled=${QBT_DHT}
 Session\\PeXEnabled=${QBT_PEX}

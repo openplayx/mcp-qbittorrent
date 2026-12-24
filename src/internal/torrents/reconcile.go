@@ -2,6 +2,9 @@ package torrents
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/openplayx/bittorrent-server/src/internal/qbittorrent"
@@ -39,6 +42,30 @@ func (s *Service) Reconcile(ctx context.Context) {
 	diskOK := free < 0 || free >= s.cfg.Limits.MinFreeBytes+s.cfg.Limits.MinFreeBytes/10
 	for _, t := range list {
 		s.reconcileOne(ctx, t, free, diskLow, diskOK)
+	}
+	s.pruneDownloading(list)
+}
+
+// pruneDownloading removes the empty opx-* directories the engine leaves
+// below downloading/ after moving a finished torrent. Directories of torrents
+// that are unfinished or being moved are left alone.
+func (s *Service) pruneDownloading(list []qbittorrent.Torrent) {
+	root := s.cfg.DownloadingPath()
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return
+	}
+	busy := map[string]bool{}
+	for _, t := range list {
+		if t.DownloadPath != "" && (t.Progress < 1 || t.State == "moving") {
+			busy[filepath.Clean(t.DownloadPath)] = true
+		}
+	}
+	for _, e := range entries {
+		dir := filepath.Join(root, e.Name())
+		if e.IsDir() && strings.HasPrefix(e.Name(), "opx-") && !busy[dir] {
+			pruneEmpty(dir)
+		}
 	}
 }
 
