@@ -89,6 +89,18 @@ scripts/build.sh linux/amd64 # 静态二进制输出到 dist/
 
 支持 Streamable HTTP 的一个子集：通过 `POST` 发送单条 JSON-RPC 2.0 消息，以 `application/json` 应答（不用 SSE，服务器不主动发消息）；无状态（不发 `Mcp-Session-Id`）；支持 `initialize`、`ping`、`tools/list`、`tools/call` 和通知；协议版本 2025-11-25、2025-06-18 和 2025-03-26。每个请求都需要与 HTTP API 相同的 Bearer token；来自外部 `Origin` 的请求会被拒绝。业务失败返回 `isError: true` 的工具结果，错误码与 HTTP API 相同。MCP 层调用的是与 HTTP 处理器相同的服务代码（没有第二份状态，也不回环请求自己）。
 
+### 播放下载完成的文件
+
+每个完成的文件都有 `relative_path`，即相对下载目录的路径。请把下载目录放在已共享的观看目录里，这样不需要再复制：
+
+```text
+/srv/media                 通过 SMB 共享，共享名 movie
+└── Downloads/qbittorrent   本服务的 DOWNLOAD_ROOT
+```
+
+在 OpenPlayX Connector 中编辑本服务，在 **下载完成后在哪里观看** 选择对应的 SMB、WebDAV 或 SFTP 服务，
+再填写文件夹（`movie/Downloads/qbittorrent`，SMB 从共享名开始写）。App 会直接播放 `<文件夹>/<relative_path>`。
+
 ## WebUI
 
 用户在浏览器中打开服务器根地址，用引擎的 WebUI 账号（`QBT_USERNAME` / 引擎密码）登录，而不是 API token。代理（`src/internal/webui`）会：

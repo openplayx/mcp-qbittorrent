@@ -359,6 +359,8 @@ func (s *Server) mcp(w http.ResponseWriter, r *http.Request) {
 			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
 			"serverInfo":      map[string]any{"name": "openplayx-bittorrent", "title": "OpenPlayX BitTorrent", "version": s.version},
 			"instructions":    mcpInstructions,
+			// Read by the OpenPlayX Connector to group services by purpose.
+			"_meta": map[string]any{"openplayx.com/categories": []string{"download"}},
 		}, nil)
 	case "ping":
 		rpcReply(w, http.StatusOK, msg.ID, map[string]any{}, nil)

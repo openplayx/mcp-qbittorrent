@@ -2,6 +2,7 @@ package torrents
 
 import (
 	"context"
+	"path/filepath"
 	"strconv"
 	"time"
 
@@ -88,7 +89,18 @@ type TaskView struct {
 	Seeding         bool       `json:"seeding"`
 	AddedAt         *time.Time `json:"added_at,omitempty"`
 	CompletedAt     *time.Time `json:"completed_at,omitempty"`
+	// The finished videos, so a client can find them in a share of the
+	// download root. At most maxTaskFiles.
+	Files []TaskFile `json:"files,omitempty"`
 }
+
+// TaskFile locates one file by its path relative to the download root.
+type TaskFile struct {
+	RelativePath string `json:"relative_path"`
+	Size         int64  `json:"size"`
+}
+
+const maxTaskFiles = 50
 
 func unix(v int64) *time.Time {
 	if v <= 0 {
@@ -175,10 +187,22 @@ func (s *Service) viewLive(ctx context.Context, t qbittorrent.Torrent) TaskView 
 	for _, f := range fs {
 		if f.Progress < 1 {
 			v.PayloadComplete = false
-			break
+			continue
+		}
+		if rel, ok := s.relativePath(t.SavePath, f.Name); ok && f.Priority > 0 && IsVideo(f.Name) && len(v.Files) < maxTaskFiles {
+			v.Files = append(v.Files, TaskFile{RelativePath: rel, Size: f.Size})
 		}
 	}
 	return v
+}
+
+// relativePath is false for a torrent saved outside the download root.
+func (s *Service) relativePath(savePath, name string) (string, bool) {
+	rel, err := filepath.Rel(s.cfg.DownloadRoot, filepath.Join(savePath, filepath.FromSlash(name)))
+	if err != nil || rel == "." || !filepath.IsLocal(rel) {
+		return "", false
+	}
+	return filepath.ToSlash(rel), true
 }
 
 // FileView is one file of a torrent, referenced by its engine index.

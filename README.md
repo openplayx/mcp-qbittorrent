@@ -132,6 +132,21 @@ a foreign `Origin` are refused. Business failures are tool results with
 `isError: true` and the HTTP API's error codes. The MCP layer calls the same
 service code as the HTTP handlers (no second state, no loopback request).
 
+### Playing finished files
+
+Every finished file has a `relative_path`, relative to the download folder. Put
+that folder inside one you already share for watching, so nothing is copied:
+
+```text
+/srv/media                 shared over SMB as "movie"
+└── Downloads/qbittorrent   this service's DOWNLOAD_ROOT
+```
+
+In the OpenPlayX Connector, edit this service, choose the SMB, WebDAV or SFTP
+service under **Watch finished downloads in**, and enter the folder there
+(`movie/Downloads/qbittorrent`; for SMB start with the share name). The App then plays
+`<folder>/<relative_path>` directly.
+
 ## WebUI
 
 Users open the server root in a browser and log in with the engine's WebUI

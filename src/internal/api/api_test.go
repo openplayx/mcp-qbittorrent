@@ -310,6 +310,19 @@ func TestTorrentLifecycle(t *testing.T) {
 		t.Fatalf("limit above ceiling: %d", r.status)
 	}
 
+	// Finished videos are located relative to the download root.
+	done := h.expect(h.do("GET", "/api/v1/torrents/"+id, nil), 200)
+	files, _ := done.body["files"].([]any)
+	if len(files) == 0 {
+		t.Fatalf("no files in %s", done.raw)
+	}
+	for _, f := range files {
+		rel := f.(map[string]any)["relative_path"].(string)
+		if _, err := os.Stat(filepath.Join(h.cfg.DownloadRoot, rel)); err != nil || filepath.IsAbs(rel) {
+			t.Fatalf("relative_path %q: %v", rel, err)
+		}
+	}
+
 	rp := h.expect(h.do("POST", "/api/v1/torrents/"+id+"/remove-plan", map[string]any{"delete_files": false}), 201)
 	if rp.body["bytes_on_disk"].(float64) != 750 {
 		t.Fatalf("remove plan %s", rp.raw)
