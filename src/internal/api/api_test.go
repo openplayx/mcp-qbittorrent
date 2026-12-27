@@ -411,6 +411,58 @@ func TestDeleteFilesOnlyThatTorrent(t *testing.T) {
 	}
 }
 
+func TestRemoveDefaultDeletesOnlyUnfinishedLeftovers(t *testing.T) {
+	h := newHarness(t)
+	plan := func(id string, body map[string]any) resp {
+		t.Helper()
+		return h.expect(h.do("POST", "/api/v1/torrents/"+id+"/remove-plan", body), 201)
+	}
+	id := h.create(makeTorrent("Half", map[string]int{"x.mkv": 1000}), "all", true)
+	setProgress := func(p float64) {
+		h.fake.Mutate(id, func(tr *fakeqb.Torrent) {
+			for i := range tr.Files {
+				tr.Files[i].Progress = p
+			}
+		})
+	}
+	setProgress(0.5)
+	rp := plan(id, nil)
+	if rp.body["delete_files"] != true || !strings.Contains(string(rp.raw), "download_incomplete") {
+		t.Fatalf("unfinished default: %s", rp.raw)
+	}
+	if r := plan(id, map[string]any{"delete_files": false}); r.body["delete_files"] != false {
+		t.Fatalf("explicit choice ignored: %s", r.raw)
+	}
+	// It finishes before the plan is applied: nothing may be deleted.
+	setProgress(1)
+	if r := h.do("POST", "/api/v1/torrents/"+id+"/remove", map[string]any{"plan_ref": rp.str("plan_ref")}); r.errCode() != "task_changed_since_plan" {
+		t.Fatalf("stale default plan: %s", r.raw)
+	}
+	if r := plan(id, nil); r.body["delete_files"] != false {
+		t.Fatalf("finished default: %s", r.raw)
+	}
+	setProgress(0.5)
+	rp = plan(id, nil)
+	rm := h.expect(h.do("POST", "/api/v1/torrents/"+id+"/remove", map[string]any{"plan_ref": rp.str("plan_ref")}), 200)
+	if rm.body["data_deleted"] != true {
+		t.Fatalf("leftovers kept: %s", rm.raw)
+	}
+
+	// One finished episode in an unfinished season is worth keeping.
+	season := h.create(makeTorrent("Season", map[string]int{"e1.mkv": 10, "e2.mkv": 1000}), "all", true)
+	h.fake.Mutate(season, func(tr *fakeqb.Torrent) { tr.Files[0].Progress, tr.Files[1].Progress = 1, 0.1 })
+	if r := plan(season, nil); r.body["delete_files"] != false {
+		t.Fatalf("season default: %s", r.raw)
+	}
+	// A torrent outside this service's own directories is never deleted by default.
+	other := strings.Repeat("cd", 20)
+	h.fake.AddExternal(fakeqb.Torrent{V1: other, Name: "Other", HasMetadata: true, SavePath: h.cfg.DownloadRoot + "/.unassigned",
+		Files: []fakeqb.File{{Name: "o.mkv", Size: 20, Priority: 1}}})
+	if r := plan(other, nil); r.body["delete_files"] != false {
+		t.Fatalf("external default: %s", r.raw)
+	}
+}
+
 func TestRemovePlanBoundToTorrentInstance(t *testing.T) {
 	h := newHarness(t)
 	id := h.create(makeTorrent("Again", map[string]int{"x.mkv": 10}), "all", true)

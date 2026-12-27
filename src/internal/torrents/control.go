@@ -248,13 +248,16 @@ func (s *Service) SetSelection(ctx context.Context, caller, requestID, id string
 
 // ---- removal: preview → signed confirmation → apply ----
 
+// RemovePlanRequest leaves DeleteFiles nil to use the default: keep the files,
+// unless the download is unfinished and holds nothing playable.
 type RemovePlanRequest struct {
-	DeleteFiles bool `json:"delete_files"`
+	DeleteFiles *bool `json:"delete_files"`
 }
 
 type removeToken struct {
 	ID          string `json:"i"`
 	DeleteFiles bool   `json:"d"`
+	Default     bool   `json:"f,omitempty"` // DeleteFiles was not chosen by the caller
 	AddedOn     int64  `json:"a"`
 	Expires     int64  `json:"e"`
 }
@@ -274,18 +277,44 @@ type RemovePlanView struct {
 	ExpiresAt    time.Time `json:"expires_at"`
 }
 
+// onlyLeftovers reports that removing t without its files would leave just
+// unusable partial data: it is still downloading, no video in it is finished,
+// and it lives in a directory this service created. Anything uncertain
+// (checking, error, unknown file list) is false.
+func (s *Service) onlyLeftovers(t qbittorrent.Torrent, fs []qbittorrent.File) bool {
+	switch t.State {
+	case "stoppedDL", "pausedDL", "queuedDL", "downloading", "forcedDL", "stalledDL":
+	default:
+		return false
+	}
+	if !t.HasMetadata || t.Progress >= 1 || len(fs) == 0 {
+		return false
+	}
+	if _, ok := s.destinationOf(t.SavePath); !ok || !strings.HasPrefix(filepath.Base(t.SavePath), "opx-") {
+		return false
+	}
+	for _, f := range fs {
+		if f.Progress >= 1 && IsVideo(f.Name) {
+			return false
+		}
+	}
+	return true
+}
+
 func (s *Service) RemovePlan(ctx context.Context, id string, req RemovePlanRequest) (RemovePlanView, error) {
 	t, err := s.get(ctx, id)
 	if err != nil {
 		return RemovePlanView{}, err
 	}
 	v := RemovePlanView{
-		TaskID: id, TaskName: safeDisplayName(t.Name), DeleteFiles: req.DeleteFiles,
+		TaskID: id, TaskName: safeDisplayName(t.Name),
 		AddedVia: s.view(t).AddedVia, StopsSeeding: mapEngineState(t.State, true) == StateSeeding,
 		ExpiresAt: time.Now().Add(10 * time.Minute).UTC(),
 	}
+	leftovers := false
 	if t.HasMetadata {
 		if fs, err := s.engine.Files(ctx, id); err == nil {
+			leftovers = s.onlyLeftovers(t, fs)
 			for _, f := range fs {
 				if f.Progress > 0 {
 					v.FilesOnDisk++
@@ -294,8 +323,15 @@ func (s *Service) RemovePlan(ctx context.Context, id string, req RemovePlanReque
 			}
 		}
 	}
+	v.DeleteFiles = leftovers
+	if req.DeleteFiles != nil {
+		v.DeleteFiles = *req.DeleteFiles
+	}
 	v.Effects = []string{"engine_task_removed"}
-	if req.DeleteFiles {
+	if leftovers {
+		v.Effects = append(v.Effects, "download_incomplete")
+	}
+	if v.DeleteFiles {
 		v.Effects = append(v.Effects, "downloaded_files_deleted")
 	} else {
 		v.Effects = append(v.Effects, "downloaded_files_retained")
@@ -305,7 +341,7 @@ func (s *Service) RemovePlan(ctx context.Context, id string, req RemovePlanReque
 	}
 	// The token binds the torrent, the choice and the torrent's identity in
 	// time (added_on), so it cannot be replayed onto a re-added torrent.
-	v.PlanRef = s.seal(removePrefix, removeToken{ID: id, DeleteFiles: req.DeleteFiles, AddedOn: t.AddedOn, Expires: v.ExpiresAt.Unix()})
+	v.PlanRef = s.seal(removePrefix, removeToken{ID: id, DeleteFiles: v.DeleteFiles, Default: req.DeleteFiles == nil, AddedOn: t.AddedOn, Expires: v.ExpiresAt.Unix()})
 	return v, nil
 }
 
@@ -339,6 +375,20 @@ func (s *Service) Remove(ctx context.Context, caller, requestID, id string, req 
 		return RemoveResult{}, fail(http.StatusConflict, "task_changed_since_plan")
 	}
 	defer s.lock(id)()
+	if p.Default && p.DeleteFiles {
+		// Nobody asked for deletion explicitly: do not delete a download that
+		// finished since the preview.
+		if t, err = s.get(ctx, id); err != nil {
+			return RemoveResult{}, err
+		}
+		fs, err := s.engine.Files(ctx, id)
+		if err != nil {
+			return RemoveResult{}, engineErr(err)
+		}
+		if !s.onlyLeftovers(t, fs) {
+			return RemoveResult{}, fail(http.StatusConflict, "task_changed_since_plan")
+		}
+	}
 	if err := s.engine.Delete(ctx, id, p.DeleteFiles); err != nil {
 		return RemoveResult{}, engineErr(err)
 	}

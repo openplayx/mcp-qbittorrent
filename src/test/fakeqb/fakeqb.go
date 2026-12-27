@@ -209,6 +209,15 @@ func (f *Fake) find(hash string) *Torrent {
 	return nil
 }
 
+// Mutate edits one torrent in place.
+func (f *Fake) Mutate(hash string, change func(t *Torrent)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if t := f.find(hash); t != nil {
+		change(t)
+	}
+}
+
 func (f *Fake) serve(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	down := f.Down

@@ -78,6 +78,7 @@ query strings, bodies, magnets, tokens or paths.
 - Seeding uses upload bandwidth; `seeding.ratio_limit` and
   `seeding.seeding_time_minutes` bound it per torrent.
 - Every engine torrent (also WebUI-added) is listed and controllable.
-- Cleanup: removing a task keeps its files by default; deleting files requires
-  a remove plan with `delete_files: true` and removes only that task's own
-  directory.
+- Cleanup: removing a task keeps its files by default, except an unfinished
+  download with no finished video: its partial data is deleted too. The remove
+  plan's `delete_files` and `effects` show which applies; pass `delete_files`
+  to choose. Only that task's own directory is removed.

@@ -81,7 +81,7 @@ paths = {
         "summary": "Per-torrent rates within administrator ceilings", "parameters": idp, "requestBody": jbody("LimitsRequest"),
         "responses": {"200": ok("Task", "Task"), **errs(400, 401, 404, 422, 429, 503, 504)}}},
     "/api/v1/torrents/{id}/remove-plan": {"post": {
-        "summary": "Preview removal; returns a signed plan_ref (files kept unless delete_files)", "parameters": idp,
+        "summary": "Preview removal; returns a signed plan_ref (by default files are kept, except an unfinished download with no finished video)", "parameters": idp,
         "requestBody": jbody("RemovePlanRequest", False),
         "responses": {"201": ok("Remove plan", "RemovePlan"), **errs(401, 404, 429, 503)}}},
     "/api/v1/torrents/{id}/remove": {"post": {
@@ -169,7 +169,9 @@ schemas = {
                               "file_ids": {"type": "array", "items": {"type": "string"}, "maxItems": 20000}}),
     "LimitsRequest": S(additionalProperties=False, properties={"download_limit": {"type": "integer", "minimum": 0},
                                                               "upload_limit": {"type": "integer", "minimum": 0}}),
-    "RemovePlanRequest": S(additionalProperties=False, properties={"delete_files": {"type": "boolean", "default": False}}),
+    "RemovePlanRequest": S(additionalProperties=False, properties={"delete_files": {
+        "type": "boolean",
+        "description": "Omit for the default: true for an unfinished download with no finished video, otherwise false."}}),
     "RemovePlan": S(properties={
         "plan_ref": {"type": "string"}, "task_id": {"type": "string"}, "task_name": {"type": "string"},
         "delete_files": {"type": "boolean"}, "files_on_disk": {"type": "integer"}, "bytes_on_disk": {"type": "integer"},

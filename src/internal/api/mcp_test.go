@@ -160,14 +160,15 @@ func TestMCPDownloadLifecycle(t *testing.T) {
 		t.Fatalf("resume: %+v", r.Structured)
 	}
 	rp := h.tool("create_remove_plan", map[string]any{"task_id": id})
-	if rp.IsError {
+	// Unfinished with nothing playable: the partial data goes too by default.
+	if rp.IsError || rp.Structured["delete_files"] != true {
 		t.Fatalf("remove plan: %+v", rp.Structured)
 	}
 	if _, ok := h.fake.Get(id); !ok {
 		t.Fatal("planning removal must not remove")
 	}
 	rm := h.tool("remove", map[string]any{"task_id": id, "plan_ref": rp.Structured["plan_ref"]})
-	if rm.IsError || rm.Structured["removed"] != true || rm.Structured["data_deleted"] != false {
+	if rm.IsError || rm.Structured["removed"] != true || rm.Structured["data_deleted"] != true {
 		t.Fatalf("remove: %+v", rm.Structured)
 	}
 	if g := h.tool("get_download", map[string]any{"task_id": id}); !g.IsError || g.code() != "task_not_found" {

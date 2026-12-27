@@ -622,7 +622,7 @@
     },
     "/api/v1/torrents/{id}/remove-plan": {
       "post": {
-        "summary": "Preview removal; returns a signed plan_ref (files kept unless delete_files)",
+        "summary": "Preview removal; returns a signed plan_ref (by default files are kept, except an unfinished download with no finished video)",
         "parameters": [
           {
             "name": "id",
@@ -1435,7 +1435,7 @@
         "properties": {
           "delete_files": {
             "type": "boolean",
-            "default": false
+            "description": "Omit for the default: true for an unfinished download with no finished video, otherwise false."
           }
         }
       },

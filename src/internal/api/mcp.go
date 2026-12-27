@@ -207,15 +207,17 @@ var mcpTools = []mcpTool{
 	{
 		Name: "create_remove_plan", Title: "Plan removal", ReadOnly: true, Idempotent: true,
 		Description: "Describes what removing a task would do and returns a short-lived plan_ref " +
-			"for remove. delete_files=true also deletes the downloaded data.",
+			"for remove. Without delete_files, finished files are kept, but an unfinished download " +
+			"with no finished video is deleted with its data. Pass delete_files to choose; " +
+			"tell the user what the returned delete_files says.",
 		Schema: object(map[string]any{
 			"task_id":      taskIDProp,
-			"delete_files": map[string]any{"type": "boolean", "default": false},
+			"delete_files": map[string]any{"type": "boolean"},
 		}, "task_id"),
 		Run: func(s *Server, r *http.Request, raw json.RawMessage) (any, error) {
 			var a struct {
 				taskArgs
-				DeleteFiles bool `json:"delete_files"`
+				DeleteFiles *bool `json:"delete_files"`
 			}
 			if err := decodeArgs(raw, &a); err != nil {
 				return nil, err
